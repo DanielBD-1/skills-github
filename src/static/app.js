@@ -28,7 +28,12 @@ document.addEventListener("DOMContentLoaded", () => {
         if (details.participants.length > 0) {
           participantsHTML += `
             <ul class="participants-list">
-              ${details.participants.map(p => `<li>${p}</li>`).join('')}
+              ${details.participants.map(p => `
+                <li class="participant-item">
+                  <span class="participant-name">${p}</span>
+                  <span class="delete-participant" title="Remove" data-activity="${name}" data-participant="${p}">&#128465;</span>
+                </li>
+              `).join('')}
             </ul>
           `;
         } else {
@@ -46,6 +51,34 @@ document.addEventListener("DOMContentLoaded", () => {
         `;
 
         activitiesList.appendChild(activityCard);
+
+        // Add delete event listeners for participants
+        setTimeout(() => {
+          const deleteIcons = activityCard.querySelectorAll('.delete-participant');
+          deleteIcons.forEach(icon => {
+            icon.addEventListener('click', async (e) => {
+              const participant = icon.getAttribute('data-participant');
+              const activity = icon.getAttribute('data-activity');
+              if (confirm(`Remove ${participant} from ${activity}?`)) {
+                try {
+                  const response = await fetch(`/activities/${encodeURIComponent(activity)}/unregister?email=${encodeURIComponent(participant)}`, {
+                    method: 'DELETE',
+                  });
+                  const result = await response.json();
+                  messageDiv.textContent = result.message || 'Participant removed.';
+                  messageDiv.className = response.ok ? 'success' : 'error';
+                  messageDiv.classList.remove('hidden');
+                  setTimeout(() => messageDiv.classList.add('hidden'), 5000);
+                  fetchActivities();
+                } catch (err) {
+                  messageDiv.textContent = 'Failed to remove participant.';
+                  messageDiv.className = 'error';
+                  messageDiv.classList.remove('hidden');
+                }
+              }
+            });
+          });
+        }, 0);
 
         // Add option to select dropdown
         const option = document.createElement("option");
@@ -80,6 +113,7 @@ document.addEventListener("DOMContentLoaded", () => {
         messageDiv.textContent = result.message;
         messageDiv.className = "success";
         signupForm.reset();
+        fetchActivities();
       } else {
         messageDiv.textContent = result.detail || "An error occurred";
         messageDiv.className = "error";
